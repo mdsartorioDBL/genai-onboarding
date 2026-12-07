@@ -7,7 +7,12 @@ authors = [
     { name = "mdsartorioDBL", email = "mdsartorio@dblandit.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "openai>=1.0.0",
+    "python-dotenv>=1.0.0",
+    "ipython>=8.0.0",
+    "panel>=1.0.0",
+]
 
 [project.scripts]
 genai-onboarding = "genai_onboarding:main"
