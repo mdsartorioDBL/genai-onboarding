@@ -1,0 +1,13 @@
+
+{
+  "gpt-6-luna": {
+    "input": 0.05,
+    "output": 0.25
+  },
+  "gpt-6-sol": {
+    "input": 1.00,
+    "output": 5.00
+  },
+  "currency": "USD",
+  "unit": "per_million_tokens"
+}

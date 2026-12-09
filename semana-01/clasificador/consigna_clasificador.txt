@@ -1,0 +1,13 @@
+Consigna: Clasificador
+• Script que reciba un archivo con reseñas cargadas en Excel
+(https://docs.google.com/spreadsheets/d/1PkCmWEVbdXX_MYLNzle75IJdRDeAzi5yKK-Jz7Jt_SY/edit?gid=0#gid=0) y los clasifique en N categorías usando la
+API de OpenAI.
+• Guardar los precios en un archivo de configuración (no hardcodeados) y
+calcular el costo por llamada y el total.
+• Correr el mismo lote con 2 modelos de distinto precio y comparar costo y
+calidad de la clasificación (accuracy u otra métrica de clasificación).
+• Probar el efecto de max_tokens y de variar el prompt en el costo de salida.
+
+3
+• README: tabla con modelo, tokens de entrada, tokens de salida, costo total,
+aciertos y proyección de costo mensual para 100.000 textos.
