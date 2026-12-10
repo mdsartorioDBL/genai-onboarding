@@ -9,9 +9,25 @@ from metricas import evaluate
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 INPUT_FILE = BASE_DIR / "clasificador" / "Dataset.xlsx"
-OUTPUT_DIR = BASE_DIR / "clasificador" / "resultados"
+OUTPUT_DIR = BASE_DIR / "clasificador" /"resultados"
+RESULTS_PROGRESS_FILE = OUTPUT_DIR / "clasificaciones_progreso.csv"
+SUMMARY_PROGRESS_FILE = OUTPUT_DIR / "comparacion_progreso.csv"
 
 OUTPUT_DIR.mkdir(exist_ok=True)
+
+RESULT_COLUMNS = [
+    "texto",
+    "real",
+    "predicted",
+    "model",
+    "prompt",
+    "max_tokens",
+    "input_tokens",
+    "output_tokens",
+    "input_cost",
+    "output_cost",
+    "total_cost"
+]
 
 
 # Configuraciones de los experimentos
@@ -39,7 +55,7 @@ EXPERIMENTS = [
 ]
 
 
-def run_experiment(df, config):
+def run_experiment(df, config, progress_file):
 
     results = []
 
@@ -101,7 +117,40 @@ def run_experiment(df, config):
                 "total_cost": 0
             })
 
+        pd.DataFrame([results[-1]]).to_csv(
+            progress_file,
+            mode="a",
+            header=False,
+            index=False
+        )
+
     return pd.DataFrame(results)
+
+
+def save_classifications(results_by_experiment, experiments, output_file):
+
+    if len(results_by_experiment) != len(experiments):
+        raise ValueError("Debe haber un resultado por cada experimento")
+
+    with pd.ExcelWriter(output_file) as writer:
+        for number, (config, result) in enumerate(
+            zip(experiments, results_by_experiment),
+            start=1
+        ):
+            sheet_name = (
+                f"{number}_{config['model']}_{config['prompt']}_"
+                f"{config['max_tokens']}"
+            )
+            sheet_name = "".join(
+                "_" if char in "[]:*?/\\" else char
+                for char in sheet_name
+            )[:31]
+
+            result.to_excel(
+                writer,
+                sheet_name=sheet_name,
+                index=False
+            )
 
 
 def main():
@@ -130,19 +179,31 @@ def main():
     all_results = []
     summary = []
 
+    pd.DataFrame(columns=RESULT_COLUMNS).to_csv(
+        RESULTS_PROGRESS_FILE,
+        index=False
+    )
+    SUMMARY_PROGRESS_FILE.write_text("", encoding="utf-8")
+
     # Ejecutar experimentos
     for config in EXPERIMENTS:
 
-        result = run_experiment(df, config)
+        result = run_experiment(df, config, RESULTS_PROGRESS_FILE)
 
         all_results.append(result)
 
-        # Evaluar solamente llamadas exitosas
+        # Los errores de llamada no son outputs del modelo y quedan fuera.
+        attempted = result[result["predicted"] != "ERROR"]
         valid = result[
             result["predicted"].isin(CATEGORIES)
         ]
 
-        metrics = evaluate(
+        metrics_including_invalid = evaluate(
+            attempted["real"],
+            attempted["predicted"],
+            labels=CATEGORIES
+        )
+        metrics_excluding_invalid = evaluate(
             valid["real"],
             valid["predicted"]
         )
@@ -159,24 +220,32 @@ def main():
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "total_cost": total_cost,
-            "accuracy": metrics["accuracy"],
-            "f1_macro": metrics["f1_macro"],
+            "accuracy_including_invalid": metrics_including_invalid["accuracy"],
+            "f1_macro_including_invalid": metrics_including_invalid["f1_macro"],
+            "accuracy_excluding_invalid": metrics_excluding_invalid["accuracy"],
+            "f1_macro_excluding_invalid": metrics_excluding_invalid["f1_macro"],
             "monthly_projection": (
                 total_cost / len(df) * 100000
             ),
             "successful_calls": len(valid),
+            "invalid_outputs": result["predicted"].str.endswith(
+                "(INVALID)"
+            ).sum(),
+            "failed_calls": (result["predicted"] == "ERROR").sum(),
+            "evaluated_calls": len(attempted),
             "total_reviews": len(df)
         })
 
-    # Guardar resultados individuales
-    final_results = pd.concat(
-        all_results,
-        ignore_index=True
-    )
+        pd.DataFrame(summary).to_csv(
+            SUMMARY_PROGRESS_FILE,
+            index=False
+        )
 
-    final_results.to_excel(
+    # Guardar cada escenario en una hoja distinta
+    save_classifications(
+        all_results,
+        EXPERIMENTS,
         OUTPUT_DIR / "clasificaciones.xlsx",
-        index=False
     )
 
     # Guardar resumen comparativo

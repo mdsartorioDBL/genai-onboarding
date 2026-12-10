@@ -47,10 +47,13 @@ def classify_review(
         max_output_tokens=max_output_tokens
     )
 
-    prediction = response.output_text.strip().lower()
+    prediction = response.output_text.strip()
+    normalized_prediction = prediction.lower()
 
-    if prediction not in CATEGORIES:
-        prediction = "INVALID"
+    if normalized_prediction not in CATEGORIES:
+        prediction = f"{prediction} (INVALID)" if prediction else "(INVALID)"
+    else:
+        prediction = normalized_prediction
 
     return {
         "prediction": prediction,
